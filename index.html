@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rey Millionnaire Éducatif</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #0d0d0d; color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 15px; }
+        
+        .game-container { width: 100%; max-width: 450px; background: #1a1a1a; border: 2px solid #ffb703; border-radius: 16px; padding: 20px; box-shadow: 0 8px 25px rgba(255, 183, 3, 0.2); text-align: center; }
+        
+        h1 { color: #ffb703; font-size: 1.8rem; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        .subtitle { font-size: 0.9rem; color: #aaa; margin-bottom: 25px; }
+        
+        /* Écrans */
+        .screen { display: none; }
+        .screen.active { display: flex; flex-direction: column; gap: 15px; }
+        
+        /* Boutons thématiques */
+        button { background: linear-gradient(135deg, #121212, #262626); border: 1px solid #ffb703; color: #fff; padding: 14px; font-size: 1rem; font-weight: bold; border-radius: 30px; cursor: pointer; transition: 0.2s; width: 100%; }
+        button:active { transform: scale(0.98); background: #ffb703; color: #000; }
+        
+        .btn-age { background: linear-gradient(135deg, #ffb703, #fb8500); color: #000; border: none; font-size: 1.1rem; }
+        
+        /* Tableau des gains */
+        .money-bar { background: #111; padding: 8px; border-radius: 8px; color: #ffb703; font-weight: bold; font-size: 1.1rem; border-left: 4px solid #ffb703; margin-bottom: 15px; }
+        
+        /* Question & Réponses */
+        .question-box { background: #262626; border-radius: 12px; padding: 20px; font-size: 1.1rem; font-weight: 600; line-height: 1.4; border: 1px solid #333; margin-bottom: 10px; }
+        .answers-grid { display: flex; flex-direction: column; gap: 10px; }
+        .answer-btn { text-align: left; padding-left: 25px; position: relative; }
+        .answer-btn::before { content: '◆ '; color: #ffb703; margin-right: 5px; }
+        
+        /* Jokers */
+        .jokers-group { display: flex; gap: 10px; justify-content: center; margin-top: 5px; }
+        .joker-btn { font-size: 0.85rem; padding: 8px; border-radius: 8px; background: #222; }
+        .joker-btn.used { border-color: #555; color: #555; pointer-events: none; text-decoration: line-through; }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Rey Millionnaire</h1>
+        <p class="subtitle">Le Jeu du Savoir Éducatif</p>
+
+        <div id="screen-welcome" class="screen active">
+            <p style="margin-bottom: 10px; font-size: 1.1rem;">Sélectionnez votre niveau d'apprentissage :</p>
+            <button class="btn-age" onclick="startGame('enfant')">👶 Enfant (1 - 10 ans)</button>
+            <button class="btn-age" onclick="startGame('ado')">😎 Adolescent (11 - 17 ans)</button>
+            <button class="btn-age" onclick="startGame('expert')">🧠 Expert (18 ans et +)</button>
+        </div>
+
+        <div id="screen-game" class="screen">
+            <div id="moneyDisplay" class="money-bar">Palier : 0 HTG</div>
+            
+            <div class="jokers-group">
+                <button class="joker-btn" id="joker-50" onclick="use5050()">50:50</button>
+                <button class="joker-btn" id="joker-public" onclick="usePublic()">Avis Public</button>
+            </div>
+
+            <div id="questionText" class="question-box">Chargement de la question...</div>
+            
+            <div class="answers-grid">
+                <button class="answer-btn" id="btn-0" onclick="checkAnswer(0)"></button>
+                <button class="answer-btn" id="btn-1" onclick="checkAnswer(1)"></button>
+                <button class="answer-btn" id="btn-2" onclick="checkAnswer(2)"></button>
+                <button class="answer-btn" id="btn-3" onclick="checkAnswer(3)"></button>
+            </div>
+        </div>
+
+        <div id="screen-result" class="screen">
+            <h2 id="resultTitle" style="color: #ffb703; font-size: 1.6rem;">Fin de partie !</h2>
+            <p id="resultText" style="font-size: 1.2rem; margin: 15px 0;"></p>
+            <button onclick="showWelcomeScreen()" style="background: #ffb703; color: #000;">Rejouer 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        // Banque de questions par tranche d'âge
+        const questionBank = {
+            enfant: [
+                { q: "Combien font 2 + 2 ?", a: ["3", "4", "5", "6"], c: 1 },
+                { q: "Quel animal fait 'Miaou' ?", a: ["Le Chien", "Le Lion", "Le Chat", "La Vache"], c: 2 },
+                { q: "De quelle couleur est le ciel le jour ?", a: ["Bleu", "Vert", "Rouge", "Jaune"], c: 0 },
+                { q: "Quelle forme a un ballon ?", a: ["Carré", "Triangle", "Rond", "Rectangle"], c: 2 },
+                { q: "Combien de doigts as-tu sur une seule main ?", a: ["4", "5", "10", "6"], c: 1 }
+            ],
+            ado: [
+                { q: "Quelle est la capitale de la France ?", a: ["Londres", "Berlin", "Madrid", "Paris"], c: 3 },
+                { q: "Quelle planète est surnommée la planète rouge ?", a: ["Mars", "Jupiter", "Vénus", "Mercure"], c: 0 },
+                { q: "Quel est le symbole chimique de l'eau ?", a: ["CO2", "H2O", "O2", "NaCl"], c: 1 },
+                { q: "Qui a écrit la pièce 'Roméo et Juliette' ?", a: ["Molière", "Victor Hugo", "William Shakespeare", "Voltaire"], c: 2 },
+                { q: "Quel organe pompe le sang dans tout le corps ?", a: ["Le Cerveau", "Le Poumon", "Le Cœur", "Le Foie"], c: 2 }
+            ],
+            expert: [
+                { q: "Quel philosophe des Lumières a écrit 'Candide' ?", a: ["Montesquieu", "Rousseau", "Voltaire", "Diderot"], c: 2 },
+                { q: "Quelle formule représente correctement la force gravitationnelle ?", a: ["F = m * g", "E = mc²", "P = m * v", "F = k * q"], c: 0 },
+                { q: "En quelle année Haïti a-t-elle proclamé son indépendance ?", a: ["1791", "1804", "1825", "1915"], c: 1 },
+                { q: "Quel mathématicien est célèbre pour son théorème sur les triangles rectangles ?", a: ["Thalès", "Newton", "Pythagore", "Euclide"], c: 2 },
+                { q: "Quel gaz représente environ 78% de notre atmosphère ?", a: ["L'Oxygène", "L'Azote", "Le Carbone", "L'Hydrogène"], c: 1 }
+            ]
+        };
+
+        const prizePaliers = ["0 HTG", "10 000 HTG", "50 000 HTG", "150 000 HTG", "500 000 HTG", "1 000 000 HTG 🎉"];
+        
+        let currentQuestions = [];
+        let questionIndex = 0;
+        let currentLevel = "";
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function showWelcomeScreen() {
+            // Reset des jokers
+            document.getElementById("joker-50").classList.remove("used");
+            document.getElementById("joker-public").classList.remove("used");
+            showScreen('screen-welcome');
+        }
+
+        function startGame(ageCategory) {
+            currentLevel = ageCategory;
+            // Mélanger et copier les questions pour ne pas répéter
+            currentQuestions = [...questionBank[ageCategory]].sort(() => Math.random() - 0.5);
+            questionIndex = 0;
+            showScreen('screen-game');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (questionIndex >= currentQuestions.length) {
+                endGame(true);
+                return;
+            }
+
+            document.getElementById("moneyDisplay").textContent = `Palier : ${prizePaliers[questionIndex]}`;
+            const currentQ = currentQuestions[questionIndex];
+            document.getElementById("questionText").textContent = currentQ.q;
+
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`btn-${i}`);
+                btn.textContent = currentQ.a[i];
+                btn.style.display = "block"; // S'assurer qu'il est visible au cas où le 50:50 a été utilisé avant
+            }
+        }
+
+        function checkAnswer(selectedIndex) {
+            const currentQ = currentQuestions[questionIndex];
+            
+            if (selectedIndex === currentQ.c) {
+                questionIndex++;
+                loadQuestion();
+            } else {
+                endGame(false);
+            }
+        }
+
+        // Joker 50:50
+        function use5050() {
+            document.getElementById("joker-50").classList.add("used");
+            const currentQ = currentQuestions[questionIndex];
+            let hiddenCount = 0;
+            
+            for (let i = 0; i < 4; i++) {
+                if (i !== currentQ.c && hiddenCount < 2) {
+                    document.getElementById(`btn-${i}`).style.display = "none";
+                    hiddenCount++;
+                }
+            }
+        }
+
+        // Joker Avis Public
+        function usePublic() {
+            document.getElementById("joker-public").classList.add("used");
+            const currentQ = currentQuestions[questionIndex];
+            const correctLetter = ["A", "B", "C", "D"][currentQ.c];
+            alert(`🗣️ Le public pense à 73% que la réponse correcte est la : ${correctLetter}`);
+        }
+
+        function endGame(isWin) {
+            showScreen('screen-result');
+            const title = document.getElementById("resultTitle");
+            const text = document.getElementById("resultText");
+
+            if (isWin) {
+                title.textContent = "🏆 INCROYABLE ! 🏆";
+                title.style.color = "#2a9d8f";
+                text.textContent = `Tu as répondu correctement à toutes les questions et tu as décroché le jackpot virtuel de ${prizePaliers[prizePaliers.length - 1]} !`;
+            } else {
+                title.textContent = "Désolé ! Perdu... ❌";
+                title.style.color = "#e63946";
+                text.textContent = `Ce n'était pas la bonne réponse. Tu repars avec la somme virtuelle de ${prizePaliers[questionIndex]}.`;
+            }
+        }
+    </script>
+</body>
+</html>
